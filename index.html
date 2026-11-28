@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#174ea6">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Timesheet">
+  <meta name="description" content="A private, offline weekly timesheet and pay calculator.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+  <title>Timesheet & Pay</title>
+</head>
+<body>
+  <header class="topbar"><div><p class="eyebrow">PRIVATE · STORED ON THIS DEVICE</p><h1>Timesheet & Pay</h1></div><button id="install-button" class="quiet-button" hidden>Install</button></header>
+  <main id="app" aria-live="polite"></main>
+  <nav class="bottom-nav" aria-label="Main navigation">
+    <button data-route="this-week"><span>▦</span>This Week</button>
+    <button data-route="pay-summary"><span>≡</span>Summary</button>
+    <button data-route="last-week"><span>◷</span>Last Week</button>
+    <button data-route="settings"><span>⚙</span>Settings</button>
+  </nav>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="db.js"></script>
+  <script src="calculations.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

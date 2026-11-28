@@ -1,0 +1,12 @@
+{
+  "name": "Timesheet & Pay Calculator",
+  "short_name": "Timesheet",
+  "description": "A private weekly timesheet and pay calculator stored on your device.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f6f9",
+  "theme_color": "#174ea6",
+  "icons": []
+}
