@@ -1,23 +1,29 @@
 # Timesheet & Pay Calculator
 
-An offline-first, iPhone-oriented weekly timesheet and pay calculator. It has no accounts, server-side storage, sync, backup, export, or payroll history.
+An offline-first, iPhone-oriented weekly timesheet and pay calculator.
 
-## Stage 3 update
+## Stage 4 update
 
-- Saturday uses **no ordinary time**: the first 2 paid hours use the configured time-and-a-half rate; every paid hour after that uses the configured double-time rate.
-- Sunday is removed from the timesheet. The work-week UI is Saturday, then Monday–Friday.
-- Day names are shown at the top of each daily entry card.
-- Existing seven-day stored weeks are migrated by retaining Saturday and Monday–Friday entries and dropping the old Sunday slot.
-- Daily and weekly earnings, configurable allowances, and bin bonus breakdown remain available. PAYG/net pay are pending the official tax-table stage.
+- PAYG withholding is available using the staged 2026–27 weekly tax module.
+- Net pay is shown in the Pay Summary and Last Week screens.
+- HELP/VET study-loan withholding requires a verified official Schedule 8 source and is not enabled by this stage.
+- The source CSV is third-party-generated and clearly identified in the app and module metadata.
+- New financial years should replace the tax module and CSV together, increase the service-worker cache version, and add test cases.
 
 ## Run and test
 
-Serve over HTTP locally with `python3 -m http.server 4173`, then open `http://localhost:4173`. On iPhone, serve over HTTPS and open in Safari.
-
-Run calculation tests using Node.js 18 or newer:
+Serve locally:
 
 ```sh
-node --test tests/calculations.test.js
+python3 -m http.server 4173
 ```
 
-All payroll amounts are estimates. Tax treatment of allowances should be checked against payslips and current ATO rules.
+Open `http://localhost:4173`.
+
+Run tests:
+
+```sh
+node --test tests/calculations.test.js tests/tax-table.test.js
+```
+
+All payroll amounts are estimates. Confirm allowance treatment and PAYG withholding against payslips and current ATO guidance.

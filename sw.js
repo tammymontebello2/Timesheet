@@ -1,9 +1,8 @@
-const CACHE = 'timesheet-app-v5';
-const CORE = ['./', './index.html', './styles.css', './db.js', './calculations.js', './app.js', './manifest.webmanifest'];
+const CACHE = 'timesheet-app-v6';
+const CORE = ['./', './index.html', './styles.css', './db.js', './calculations.js', './tax-table.js', './weekly-tax-table-2026-27.csv', './app.js', './manifest.webmanifest'];
 self.addEventListener('install', event => { event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE))); self.skipWaiting(); });
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('timesheet-app-') && key !== CACHE).map(key => caches.delete(key)))));
-  self.clients.claim();
 });
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
