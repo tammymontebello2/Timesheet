@@ -4,7 +4,8 @@
 
   function dayDate(startDate, dayIndex) {
     const date = new Date(`${startDate}T12:00:00`);
-    date.setDate(date.getDate() + dayIndex);
+    // UI indices are Saturday, then Monday through Friday (Sunday is not a workday).
+    date.setDate(date.getDate() + (dayIndex === 0 ? 0 : dayIndex + 1));
     return date.toISOString().slice(0, 10);
   }
   function getWeekStart(date = new Date()) {
@@ -15,7 +16,7 @@
   }
   function emptyDay() { return { start: '', finish: '', breakMinutes: 0, jobs: 0, mealOverride: 'auto' }; }
   function emptyWeek(startDate) {
-    return { startDate, days: Array.from({ length: 7 }, emptyDay), phoneAllowance: null, otherAllowance: null, updatedAt: new Date().toISOString() };
+    return { startDate, days: Array.from({ length: 6 }, emptyDay), phoneAllowance: null, otherAllowance: null, updatedAt: new Date().toISOString() };
   }
   function timeToMinutes(value) {
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(value || '')) return null;
@@ -25,7 +26,7 @@
   function ratesAreValid(settings) {
     return ['normalRate', 'timeHalfRate', 'doubleRate'].every(key => Number.isFinite(Number(settings[key])) && settings[key] !== null && settings[key] !== '');
   }
-  function calculateDay(entry = emptyDay(), settings = {}) {
+  function calculateDay(entry = emptyDay(), settings = {}, options = {}) {
     const jobs = Number(entry.jobs ?? 0);
     const breakMinutes = Number(entry.breakMinutes ?? 0);
     const result = {
@@ -40,7 +41,6 @@
     result.grossBonus = jobs * Math.max(0, Number(settings.bonusRate) || 0);
 
     if (!entry.start && !entry.finish) {
-      // A bonus-only day is valid; no shift/allowance is inferred without times.
       result.complete = true;
       result.grossTotal = result.grossBonus;
       return result;
@@ -66,9 +66,16 @@
     result.complete = true;
     result.shiftHours = (finish - start) / 60;
     result.paidHours = result.shiftHours - breakMinutes / 60;
-    result.normalHours = Math.min(8, result.paidHours);
-    result.timeHalfHours = Math.min(2, Math.max(0, result.paidHours - 8));
-    result.doubleHours = Math.max(0, result.paidHours - 10);
+    if (options.saturday) {
+      // Saturday has no ordinary time: first 2 paid hours at configured 1.5× rate, remainder at double-time.
+      result.normalHours = 0;
+      result.timeHalfHours = Math.min(2, result.paidHours);
+      result.doubleHours = Math.max(0, result.paidHours - 2);
+    } else {
+      result.normalHours = Math.min(8, result.paidHours);
+      result.timeHalfHours = Math.min(2, Math.max(0, result.paidHours - 8));
+      result.doubleHours = Math.max(0, result.paidHours - 10);
+    }
     result.mealEligible = result.paidHours >= 10;
     result.mealApplies = entry.mealOverride === 'yes' || (entry.mealOverride !== 'no' && result.mealEligible);
     result.mealGross = result.mealApplies ? Math.max(0, Number(settings.mealAllowanceAmount) || 0) : 0;
@@ -85,10 +92,10 @@
     return result;
   }
   function summarizeWeek(week, settings = {}) {
-    const sourceDays = week?.days || Array.from({ length: 7 }, emptyDay);
-    const days = Array.from({ length: 7 }, (_, index) => calculateDay(sourceDays[index] || emptyDay(), settings));
+    const sourceDays = week?.days || Array.from({ length: 6 }, emptyDay);
+    const days = Array.from({ length: 6 }, (_, index) => calculateDay(sourceDays[index] || emptyDay(), settings, { saturday: index === 0 }));
     const sum = key => days.reduce((total, day) => total + day[key], 0);
-    const jobs = days.reduce((total, day) => total + (Number(day.errors.some(e => e.startsWith('Jobs')) ? 0 : sourceDays[days.indexOf(day)]?.jobs) || 0), 0);
+    const jobs = days.reduce((total, day, index) => total + (day.errors.some(error => error.startsWith('Jobs')) ? 0 : (Number(sourceDays[index]?.jobs) || 0)), 0);
     const grossBonus = jobs * Math.max(0, Number(settings.bonusRate) || 0);
     const mealCount = days.filter(day => day.mealApplies).length;
     const mealGross = days.reduce((total, day) => total + day.mealGross, 0);
@@ -99,7 +106,7 @@
     const hourlyGross = hourlyRatesMissing || invalidDays ? null : sum('grossHourly');
     const grossPay = hourlyGross === null ? null : hourlyGross + grossBonus + mealGross + phoneAllowance + otherAllowance;
     const taxableHourly = hourlyGross;
-    const taxableBonus = grossBonus; // Bin/job bonus is taxable per the app's confirmed rules.
+    const taxableBonus = grossBonus;
     const taxableAllowances = (settings.mealAllowanceTaxable ? mealGross : 0)
       + (settings.phoneAllowanceTaxable ? phoneAllowance : 0)
       + (settings.otherAllowanceTaxable ? otherAllowance : 0);

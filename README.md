@@ -2,37 +2,22 @@
 
 An offline-first, iPhone-oriented weekly timesheet and pay calculator. It has no accounts, server-side storage, sync, backup, export, or payroll history.
 
-## Run locally
+## Stage 3 update
 
-Serve the repository over HTTP (service workers do not work from a `file://` URL):
+- Saturday uses **no ordinary time**: the first 2 paid hours use the configured time-and-a-half rate; every paid hour after that uses the configured double-time rate.
+- Sunday is removed from the timesheet. The work-week UI is Saturday, then Monday–Friday.
+- Day names are shown at the top of each daily entry card.
+- Existing seven-day stored weeks are migrated by retaining Saturday and Monday–Friday entries and dropping the old Sunday slot.
+- Daily and weekly earnings, configurable allowances, and bin bonus breakdown remain available. PAYG/net pay are pending the official tax-table stage.
 
-```sh
-python3 -m http.server 4173
-```
+## Run and test
 
-Open `http://localhost:4173`. To try on iPhone, the site needs to be served over HTTPS; open it in Safari and use **Share → Add to Home Screen**. Data remains in that browser's local IndexedDB.
+Serve over HTTP locally with `python3 -m http.server 4173`, then open `http://localhost:4173`. On iPhone, serve over HTTPS and open in Safari.
 
-## Stage 3 implemented
-
-- Four-screen navigation: This Week, Pay Summary, Last Week, Settings.
-- Saturday–Friday timesheet with one shift per day; overnight shifts are rejected.
-- Per-day break and job inputs, meal allowance eligibility and manual override.
-- Daily and weekly overtime hour calculations and gross hourly earnings.
-- Weekly phone and other allowance fields; they are included only when entered for that week.
-- Earnings breakdown with ordinary, time-and-a-half, double-time, bonus, meal, phone and other allowance totals.
-- Taxable-earnings breakdown based on configurable allowance tax treatment.
-- Separate gross bonus display. Net bonus/tax allocation and total PAYG wait for official tax-table implementation; no tax is guessed.
-- IndexedDB storage, PWA manifest and offline service worker.
-- Node.js calculation tests in `tests/calculations.test.js`.
-
-## Run calculation tests
-
-Use Node.js 18 or newer:
+Run calculation tests using Node.js 18 or newer:
 
 ```sh
 node --test tests/calculations.test.js
 ```
 
-## Important
-
-PAYG and net pay are not implemented yet. Stage 4 must integrate and validate the official ATO weekly table for the relevant financial year before tax results are shown. Allowance tax treatment should be checked against payslips and ATO rules. This app provides estimates, not payroll advice.
+All payroll amounts are estimates. Tax treatment of allowances should be checked against payslips and current ATO rules.
