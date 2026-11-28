@@ -2,9 +2,8 @@ const DB_NAME = 'timesheet-pay';
 const DB_VERSION = 1;
 const DEFAULT_SETTINGS = Object.freeze({
   id: 'settings', employeeName: '', normalRate: null, timeHalfRate: null, doubleRate: null,
-  bonusRate: 11.5, mealAllowanceAmount: null, mealAllowanceTaxable: false,
-  phoneAllowanceAmount: null, phoneAllowanceTaxable: false,
-  otherAllowanceAmount: null, otherAllowanceTaxable: false,
+  bonusRate: 11.5, trainingAllowanceRate: null, mealAllowanceAmount: null, mealAllowanceTaxable: false,
+  phoneAllowanceAmount: null, phoneAllowanceTaxable: false, otherAllowanceAmount: null, otherAllowanceTaxable: false,
   taxFreeThreshold: true, helpLoan: false, taxFinancialYear: '', taxEffectiveDate: '', taxTableVersion: ''
 });
 function openDatabase() {
@@ -16,15 +15,13 @@ function openDatabase() {
       if (!db.objectStoreNames.contains('weeks')) db.createObjectStore('weeks', { keyPath: 'startDate' });
       if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'key' });
     };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
+    request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error);
   });
 }
 function dbRequest(storeName, mode, action) {
   return openDatabase().then(db => new Promise((resolve, reject) => {
     const tx = db.transaction(storeName, mode), request = action(tx.objectStore(storeName));
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
+    request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error);
     tx.onabort = () => reject(tx.error || new Error('Storage transaction failed'));
   }));
 }
