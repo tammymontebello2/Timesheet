@@ -1,4 +1,4 @@
-const CACHE = 'timesheet-app-v4';
+const CACHE = 'timesheet-app-v5';
 const CORE = ['./', './index.html', './styles.css', './db.js', './calculations.js', './app.js', './manifest.webmanifest'];
 self.addEventListener('install', event => { event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE))); self.skipWaiting(); });
 self.addEventListener('activate', event => {
