@@ -10,23 +10,29 @@ Serve the repository over HTTP (service workers do not work from a `file://` URL
 python3 -m http.server 4173
 ```
 
-Then open `http://localhost:4173` in a browser. On iPhone, deploy the static files to HTTPS, open the URL in Safari, and use **Share → Add to Home Screen**. Data remains in that browser's local IndexedDB.
+Open `http://localhost:4173`. To try on iPhone, the site needs to be served over HTTPS; open it in Safari and use **Share → Add to Home Screen**. Data remains in that browser's local IndexedDB.
 
-## Current implementation
+## Stage 3 implemented
 
 - Four-screen navigation: This Week, Pay Summary, Last Week, Settings.
 - Saturday–Friday timesheet with one shift per day; overnight shifts are rejected.
 - Per-day break and job inputs, meal allowance eligibility and manual override.
-- Pure time/overtime calculations in `calculations.js`.
-- Settings and week data persisted using IndexedDB.
-- PWA manifest and offline service worker.
-- Tax is deliberately not calculated until an official ATO table is integrated and validated. The summary labels the missing tax allocation rather than inventing a value.
+- Daily and weekly overtime hour calculations and gross hourly earnings.
+- Weekly phone and other allowance fields; they are included only when entered for that week.
+- Earnings breakdown with ordinary, time-and-a-half, double-time, bonus, meal, phone and other allowance totals.
+- Taxable-earnings breakdown based on configurable allowance tax treatment.
+- Separate gross bonus display. Net bonus/tax allocation and total PAYG wait for official tax-table implementation; no tax is guessed.
+- IndexedDB storage, PWA manifest and offline service worker.
+- Node.js calculation tests in `tests/calculations.test.js`.
 
-## Stages still needed
+## Run calculation tests
 
-1. Add automated tests and validate on iPhone Safari.
-2. Integrate and test the complete official ATO weekly table for the configured financial year, including HELP and threshold settings.
-3. Complete PAYG, bonus tax allocation, net pay, and regression tests against official ATO examples.
-4. Review rollover and missed-week scenarios on real devices.
+Use Node.js 18 or newer:
 
-Tax treatment of allowances should be checked against payslips and ATO rules. All results are estimates, not payroll advice.
+```sh
+node --test tests/calculations.test.js
+```
+
+## Important
+
+PAYG and net pay are not implemented yet. Stage 4 must integrate and validate the official ATO weekly table for the relevant financial year before tax results are shown. Allowance tax treatment should be checked against payslips and ATO rules. This app provides estimates, not payroll advice.
