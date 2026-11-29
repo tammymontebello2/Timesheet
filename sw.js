@@ -1,4 +1,4 @@
-const CACHE = 'timesheet-app-v9';
+const CACHE = 'timesheet-app-v10';
 const CORE = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const CORE = [
   './calculations.js',
   './tax-table.js',
   './weekly-tax-table-2026-27.csv',
+  './tax-table-loader.js',
   './app.js',
   './tab-navigation.js',
   './day-clear.js',

@@ -4,10 +4,10 @@ An offline-first, iPhone-oriented weekly timesheet and pay calculator.
 
 ## Stage 4 update
 
-- PAYG withholding is available using the staged 2026–27 weekly tax module.
+- PAYG withholding uses the 2026–27 weekly CSV (`weekly-tax-table-2026-27.csv`) as the source of lookup amounts for both tax-free-threshold selections.
 - Net pay is shown in the Pay Summary and Last Week screens.
 - HELP/VET study-loan withholding requires a verified official Schedule 8 source and is not enabled by this stage.
-- The source CSV is third-party-generated and clearly identified in the app and module metadata.
+- The CSV is loaded directly by the app; the calculation module does not substitute a separate formula when a CSV lookup is missing.
 - New financial years should replace the tax module and CSV together, increase the service-worker cache version, and add test cases.
 
 ## Run and test
@@ -26,4 +26,4 @@ Run tests:
 node --test tests/calculations.test.js tests/tax-table.test.js
 ```
 
-All payroll amounts are estimates. Confirm allowance treatment and PAYG withholding against payslips and current ATO guidance.
+All payroll amounts are estimates. Check withholding against payslips and current ATO guidance.
