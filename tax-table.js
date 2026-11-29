@@ -29,7 +29,8 @@
         if (quoted && line[i + 1] === '"') { value += '"'; i += 1; }
         else quoted = !quoted;
       } else if (c === ',' && !quoted) {
-        fields.push(value.trim()); value = '';
+        fields.push(value.trim());
+        value = '';
       } else value += c;
     }
     fields.push(value.trim());
@@ -43,12 +44,12 @@
 
   function parseCsv(text) {
     const lines = String(text).replace(/^\uFEFF/, '').split(/\r?\n/);
-    if (!lines.length) throw new Error('The weekly tax CSV is empty.');
+    if (!lines.length || parseCsvLine(lines[0]).length < 3) throw new Error('The weekly tax CSV has an invalid header.');
     const parsed = new Map();
     for (const line of lines.slice(1)) {
       if (!line.trim()) continue;
       const fields = parseCsvLine(line);
-      if (fields.length < 3 || !fields[0] || fields.every(field => !field)) continue;
+      if (fields.length < 3 || !fields[0]) continue;
       const earnings = parseAmount(fields[0]);
       const withThreshold = parseAmount(fields[1]);
       const withoutThreshold = parseAmount(fields[2]);
@@ -60,7 +61,7 @@
     if (!parsed.size) throw new Error('The weekly tax CSV contains no withholding rows.');
     rows = parsed;
     maxLookUpWeeklyEarnings = Math.max(...rows.keys());
-    return parsed.size;
+    return rows.size;
   }
 
   async function loadTable() {
@@ -79,19 +80,18 @@
     const earnings = Number(taxableWeeklyEarnings);
     if (!Number.isFinite(earnings) || earnings < 0) return { complete: false, error: 'Weekly taxable earnings must be zero or more.' };
     if (!rows.size) return { complete: false, error: 'The weekly tax table has not loaded.' };
-
     const weeklyDollars = Math.floor(earnings);
     if (weeklyDollars === 0) {
       return { complete: true, taxableWeeklyEarnings: roundMoney(earnings), weeklyLookupEarnings: 0,
         payg: 0, studyLoan: 0, totalWithholding: 0, netPay: roundMoney(earnings), table: TABLE };
     }
     const row = rows.get(weeklyDollars);
-    if (!row) return { complete: false, error: `No withholding amount is available for weekly earnings of $${weeklyDollars.toLocaleString('en-AU')}.` };
-
+    if (!row) return { complete: false,
+      error: `No withholding amount is available for weekly earnings of $${weeklyDollars.toLocaleString('en-AU')} (table range $1–$${maxLookUpWeeklyEarnings.toLocaleString('en-AU')}).` };
     const payg = settings.taxFreeThreshold === false ? row.withoutThreshold : row.withThreshold;
     const total = roundMoney(payg);
     return { complete: true, taxableWeeklyEarnings: roundMoney(earnings), weeklyLookupEarnings: weeklyDollars,
-      payg: roundMoney(payg), studyLoan: 0, totalWithholding: total, netPay: roundMoney(earnings - total), table: TABLE };
+      payg: total, studyLoan: 0, totalWithholding: total, netPay: roundMoney(earnings - total), table: TABLE };
   }
 
   function summarizePay(summary, settings = {}) {
@@ -101,19 +101,12 @@
     }
 
     const taxableTotal = roundMoney(Number(summary.taxableEarnings) || 0);
-    const hoursAndTaxableAllowances = roundMoney(Number(summary.taxableBaseEarnings) || 0);
-
-    // Hours worked includes normal, time-and-a-half, double-time and training allowance,
-    // plus any taxable allowances. Bin bonuses are separate because the final split must
-    // calculate the incremental tax attributable to them.
-    const hoursOnlyTaxable = roundMoney(
-      Math.max(0,
-        (Number(summary.taxableHourly) || 0) +
-        (Number(summary.taxableTraining) || 0) +
-        (Number(summary.taxableAllowances) || 0)
-      )
-    );
-
+    // The hours component is only ordinary/overtime earnings plus training allowance.
+    // Any separately taxable allowances remain in taxableTotal and therefore in the
+    // residual tax attributed to the bin bonus, as requested for this summary split.
+    const hoursOnlyTaxable = roundMoney(Math.max(0,
+      (Number(summary.taxableHourly) || 0) + (Number(summary.taxableTraining) || 0)
+    ));
     const hoursLookup = calculateWithholding(hoursOnlyTaxable, settings);
     const totalLookup = calculateWithholding(taxableTotal, settings);
     if (!hoursLookup.complete || !totalLookup.complete) {
@@ -128,30 +121,15 @@
     const binBonusWithholding = roundMoney(Math.max(0, totalWithholding - hoursPayg));
     const grossBinBonus = roundMoney(Number(summary.grossBonus) || 0);
     const netBinBonus = roundMoney(Math.max(0, grossBinBonus - binBonusWithholding));
-
-    // Meal and phone allowances are separately shown. Only non-taxable amounts are added here.
     const nonTaxableAllowances = roundMoney(
       (Number(summary.mealGross) || 0) * (settings.mealAllowanceTaxable ? 0 : 1) +
       (Number(summary.phoneAllowance) || 0) * (settings.phoneAllowanceTaxable ? 0 : 1)
     );
-
     const estimatedNetPay = roundMoney(taxableTotal - totalWithholding + nonTaxableAllowances);
 
-    return {
-      complete: true,
-      taxableTotal,
-      hoursOnlyTaxable,
-      hoursPayg,
-      payg: totalWithholding,
-      totalWithholding,
-      binBonusWithholding,
-      netBinBonus,
-      nonTaxableAllowances,
-      estimatedNetPay,
-      netPay: estimatedNetPay,
-      studyLoan: 0,
-      table: TABLE
-    };
+    return { complete: true, taxableTotal, hoursOnlyTaxable, hoursPayg, payg: totalWithholding,
+      totalWithholding, binBonusWithholding, netBinBonus, nonTaxableAllowances,
+      estimatedNetPay, netPay: estimatedNetPay, studyLoan: 0, table: TABLE };
   }
 
   const api = { TABLE, roundMoney, parseCsv, loadTable, calculateWithholding, summarizePay };

@@ -13,9 +13,6 @@ async function renderSummary(week, title) {
     ? `<div class="notice warning">${summary.incompleteDays} day${summary.incompleteDays === 1 ? ' has' : 's have'} incomplete or invalid information. Gross pay is unavailable.</div>`
     : '';
 
-  const netPay = tax.complete ? Payroll.formatMoney(tax.estimatedNetPay) : 'Incomplete';
-  const netBonus = tax.complete ? Payroll.formatMoney(tax.netBinBonus) : 'Incomplete';
-
   const estimatedTax = tax.complete
     ? `${moneyRow('Estimated PAYG withholding (hours worked)', tax.hoursPayg)}
        ${moneyRow('Tax attributed to bin bonus', tax.binBonusWithholding)}
@@ -26,8 +23,8 @@ async function renderSummary(week, title) {
 
   app.innerHTML = `${header(title, periodLabel(week.startDate))}${warning}
     <div class="summary-strip summary-highlight">
-      <div><span>Estimated Net Pay</span><strong>${netPay}</strong></div>
-      <div><span>Estimated Bin Bonus after tax</span><strong>${netBonus}</strong></div>
+      <div><span>Estimated Net Pay</span><strong>${tax.complete ? Payroll.formatMoney(tax.estimatedNetPay) : 'Incomplete'}</strong></div>
+      <div><span>Estimated Bin Bonus after tax</span><strong>${tax.complete ? Payroll.formatMoney(tax.netBinBonus) : 'Incomplete'}</strong></div>
     </div>
     ${card('Earnings', `${renderEarningsLines(summary)}<div class="money-row total"><span>Total gross pay</span><b>${totalGross}</b></div>`)}
     ${card('Taxable earnings', `${moneyRow('Taxable hourly earnings', summary.taxableHourly ?? 0)}
@@ -36,7 +33,7 @@ async function renderSummary(week, title) {
       ${moneyRow('Taxable allowances', summary.taxableAllowances)}
       ${moneyRow('Taxable total (hours + training + bins + taxable allowances)', summary.taxableEarnings ?? 0)}`)}
     ${card('Estimated PAYG and net pay', estimatedTax)}
-    ${card('Tax source', `<p class="hint"><strong>Third-party estimate only:</strong> ${esc(TaxTable.TABLE.source)}. Financial year ${esc(TaxTable.TABLE.financialYear)}, 1 July 2026 to 30 June 2027.</p>
+    ${card('Tax source', `<p class="hint"><strong>CSV withholding estimate:</strong> ${esc(TaxTable.TABLE.source)}. Financial year ${esc(TaxTable.TABLE.financialYear)}, 1 July 2026 to 30 June 2027.</p>
       <p class="hint"><a href="${esc(TaxTable.TABLE.sourceUrl)}" target="_blank" rel="noopener">Official ATO weekly tax table page</a></p>`)}
     ${card('Bin bonus', `${moneyRow(`${summary.jobs} jobs × ${Payroll.formatMoney(Number(settings.bonusRate) || 0)} per job`, summary.grossBonus)}
       ${moneyRow('Tax attributed to bin bonus', tax.complete ? tax.binBonusWithholding : 0)}
