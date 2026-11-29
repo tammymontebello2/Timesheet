@@ -23,6 +23,8 @@ window.renderSummary = async function renderSummary(week, title) {
        <div class="money-row total"><span>Estimated net pay</span><b>${Payroll.formatMoney(tax.estimatedNetPay)}</b></div>`
     : `<p class="hint">${esc(tax.error || 'Net pay is unavailable until gross and tax data are complete.')}</p>`;
 
+  const hoursRow = (label, hours) => `<div class="money-row"><span>${label}</span><b>${Payroll.formatHours(hours)}</b></div>`;
+
   app.innerHTML = `${header(title, periodLabel(week.startDate))}${warning}
     <div class="summary-strip summary-highlight">
       <div><span>Estimated Net Pay</span><strong>${tax.complete ? Payroll.formatMoney(tax.estimatedNetPay) : 'Incomplete'}</strong></div>
@@ -40,10 +42,10 @@ window.renderSummary = async function renderSummary(week, title) {
     ${card('Bin bonus', `${moneyRow(`${summary.jobs} jobs × ${Payroll.formatMoney(Number(settings.bonusRate) || 0)} per job`, summary.grossBonus)}
       ${moneyRow('Tax attributed to bin bonus', tax.complete ? tax.binBonusWithholding : 0)}
       ${moneyRow('Bin bonus after attributed tax', tax.complete ? tax.netBinBonus : 0)}`)}
-    ${card('Hours', `${moneyRow('Paid hours', summary.hours.paid)}
-      ${moneyRow('Ordinary hours', summary.hours.normal)}
-      ${moneyRow('Time-and-a-half hours', summary.hours.timeHalf)}
-      ${moneyRow('Double-time hours', summary.hours.double)}
-      ${moneyRow('Training allowance hours', summary.hours.training)}`)}
+    ${card('Hours', `${hoursRow('Paid hours', summary.hours.paid)}
+      ${hoursRow('Ordinary hours', summary.hours.normal)}
+      ${hoursRow('Time-and-a-half hours', summary.hours.timeHalf)}
+      ${hoursRow('Double-time hours', summary.hours.double)}
+      ${hoursRow('Training allowance hours', summary.hours.training)}`)}
     <p class="disclaimer">Gross earnings and PAYG estimates are not official payroll calculations. Check payslips and current ATO guidance before relying on them.</p>`;
 };
