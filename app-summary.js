@@ -23,7 +23,12 @@ window.renderSummary = async function renderSummary(week, title) {
        <div class="money-row total"><span>Estimated net pay</span><b>${Payroll.formatMoney(tax.estimatedNetPay)}</b></div>`
     : `<p class="hint">${esc(tax.error || 'Net pay is unavailable until gross and tax data are complete.')}</p>`;
 
-  const hoursRow = (label, hours) => `<div class="money-row"><span>${label}</span><b>${Payroll.formatHours(hours)}</b></div>`;
+  // Deliberately format hours as plain quantities, never via the currency formatter.
+  const hoursRow = (label, hours) => {
+    const value = Number(hours);
+    const displayedHours = Number.isFinite(value) ? `${Number(value.toFixed(2))} h` : '—';
+    return `<div class="money-row hours-row"><span>${label}</span><b>${displayedHours}</b></div>`;
+  };
 
   app.innerHTML = `${header(title, periodLabel(week.startDate))}${warning}
     <div class="summary-strip summary-highlight">
