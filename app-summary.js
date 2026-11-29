@@ -1,4 +1,6 @@
-async function renderSummary(week, title) {
+// Overrides the legacy summary renderer with the requested tax attribution breakdown.
+// This file is loaded after app.js so the main and last-week routes use this implementation.
+window.renderSummary = async function renderSummary(week, title) {
   if (!week) {
     app.innerHTML = `${header(title)}${card('No previous week', '<p class="hint">There is no saved previous week on this device yet.</p>')}`;
     return;
@@ -44,4 +46,4 @@ async function renderSummary(week, title) {
       ${moneyRow('Double-time hours', summary.hours.double)}
       ${moneyRow('Training allowance hours', summary.hours.training)}`)}
     <p class="disclaimer">Gross earnings and PAYG estimates are not official payroll calculations. Check payslips and current ATO guidance before relying on them.</p>`;
-}
+};
