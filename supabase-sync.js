@@ -1,5 +1,5 @@
 // Supabase browser client and cloud-backed replacements for the local data API.
-// This file contains only the Supabase publishable key; never put a secret/service-role key here.
+// Only the publishable key belongs in browser code. Never add a secret/service-role key.
 (function () {
   'use strict';
 
@@ -20,10 +20,12 @@
   let currentUser = null;
   let checkedAccessFor = null;
   let migrationPromise = null;
+  let sessionPromise = null;
 
   function errorText(error) {
     return String(error?.message || error || 'Unknown Supabase error');
   }
+
   function showLogin(message = '') {
     appElement.innerHTML = `<section class="card" style="max-width:480px;margin:12vh auto">
       <h2>Sign in to Timesheet</h2>
@@ -44,18 +46,23 @@
       const data = new FormData(form);
       status.textContent = 'Signing in…';
       const { error } = await client.auth.signInWithPassword({
-        email: String(data.get('email')).trim(), password: String(data.get('password') || '')
+        email: String(data.get('email')).trim(),
+        password: String(data.get('password') || '')
       });
-      if (error) { showLogin(errorText(error)); return; }
-      currentUser = (await client.auth.getUser()).data.user;
-      try {
-        await verifyMembership();
-        await bootApp();
-      } catch (membershipError) { showLogin(errorText(membershipError)); }
+      if (error) {
+        showLogin(errorText(error));
+        return;
+      }
+      // The pending boot resumes via Supabase's SIGNED_IN event. Do not start a
+      // second boot here, which could race the first one and the migration.
+      status.textContent = 'Signed in; loading shared timesheet…';
     });
     document.querySelector('#email-link').addEventListener('click', async () => {
       const email = String(new FormData(form).get('email') || '').trim();
-      if (!email) { status.textContent = 'Enter your invited email address first.'; return; }
+      if (!email) {
+        status.textContent = 'Enter your invited email address first.';
+        return;
+      }
       status.textContent = 'Sending sign-in link…';
       const { error } = await client.auth.signInWithOtp({
         email,
@@ -65,81 +72,110 @@
     });
   }
 
+  function addSignOutButton() {
+    if (document.querySelector('#timesheet-signout')) return;
+    const button = document.createElement('button');
+    button.id = 'timesheet-signout';
+    button.type = 'button';
+    button.className = 'quiet-button';
+    button.textContent = 'Sign out';
+    document.querySelector('.topbar')?.append(button);
+    button.addEventListener('click', async () => {
+      await client.auth.signOut();
+      currentUser = null;
+      checkedAccessFor = null;
+      showLogin();
+    });
+  }
+
   async function verifyMembership() {
     if (!currentUser) throw new Error('Please sign in with one of the invited accounts.');
     if (checkedAccessFor === currentUser.id) return;
     const { data, error } = await client.from('timesheet_access')
       .select('user_id').eq('user_id', currentUser.id).maybeSingle();
-    if (error) throw new Error(`Could not check the approved-user list. Run supabase-setup.sql in the Supabase SQL Editor. Details: ${errorText(error)}`);
-    if (!data) throw new Error('This signed-in account is not on the timesheet access list. Check the two emails added when running supabase-setup.sql.');
+    if (error) {
+      throw new Error(`Could not check the approved-user list. Confirm supabase-setup.sql ran successfully. Details: ${errorText(error)}`);
+    }
+    if (!data) throw new Error('This signed-in account is not on the timesheet access list. Check the email addresses used in the setup SQL.');
     checkedAccessFor = currentUser.id;
     addSignOutButton();
   }
 
-  function addSignOutButton() {
-    let button = document.querySelector('#timesheet-signout');
-    if (!button) {
-      button = document.createElement('button');
-      button.id = 'timesheet-signout';
-      button.type = 'button';
-      button.className = 'quiet-button';
-      button.textContent = 'Sign out';
-      document.querySelector('.topbar')?.append(button);
-      button.addEventListener('click', async () => {
-        await client.auth.signOut();
-        currentUser = null;
-        checkedAccessFor = null;
-        showLogin();
-      });
-    }
-  }
-
   async function ensureSession() {
-    if (!currentUser) {
+    if (sessionPromise) return sessionPromise;
+    sessionPromise = (async () => {
       const { data, error } = await client.auth.getSession();
       if (error) throw error;
       currentUser = data.session?.user || null;
-    }
-    if (!currentUser) {
-      showLogin();
-      await new Promise(resolve => {
-        const subscription = client.auth.onAuthStateChange((_event, session) => {
-          if (session?.user) {
-            currentUser = session.user;
-            subscription.data.subscription.unsubscribe();
-            resolve();
-          }
+      if (!currentUser) {
+        showLogin();
+        await new Promise(resolve => {
+          const { data: listener } = client.auth.onAuthStateChange((event, session) => {
+            if (event === 'SIGNED_IN' && session?.user) {
+              currentUser = session.user;
+              listener.subscription.unsubscribe();
+              resolve();
+            }
+          });
         });
-      });
-    }
-    await verifyMembership();
+      }
+      await verifyMembership();
+    })().catch(error => {
+      sessionPromise = null;
+      throw error;
+    });
+    return sessionPromise;
+  }
+
+  function hasSavedEntries(week) {
+    if (!week) return false;
+    if (Number(week.phoneAllowance) > 0 || Number(week.otherAllowance) > 0) return true;
+    return (week.days || []).some(day => Boolean(
+      day.start || day.finish || Number(day.jobs) > 0 || Number(day.trainingHours) > 0 ||
+      Number(day.breakMinutes) > 0 || day.mealOverride === 'yes' || day.mealOverride === 'no'
+    ));
   }
 
   async function ensureMigrated() {
     if (migrationPromise) return migrationPromise;
     migrationPromise = (async () => {
       await ensureSession();
-      const [{ data: remoteWeeks, error: weeksError }, { data: remoteSettings, error: settingsError }] = await Promise.all([
-        client.from('timesheet_weeks').select('start_date').limit(1),
+      const [weeksResult, settingsResult] = await Promise.all([
+        client.from('timesheet_weeks').select('start_date,week_data'),
         client.from('timesheet_settings').select('id').eq('id', 1).maybeSingle()
       ]);
-      if (weeksError) throw weeksError;
-      if (settingsError) throw settingsError;
-      if ((remoteWeeks?.length || 0) > 0 || remoteSettings) return;
+      if (weeksResult.error) throw weeksResult.error;
+      if (settingsResult.error) throw settingsResult.error;
 
       const localWeeks = await local.getAllWeeks();
-      if (!localWeeks?.length) return;
-      const localSettings = await local.getSettings();
-      const settingsResult = await client.from('timesheet_settings').upsert({
-        id: 1, settings: localSettings, updated_at: new Date().toISOString(), updated_by: currentUser.id
+      let uploaded = 0;
+      const remoteByDate = new Map((weeksResult.data || []).map(row => [row.start_date, row.week_data]));
+      const toUpload = (localWeeks || []).filter(week => {
+        const remoteWeek = remoteByDate.get(week.startDate);
+        // Preserve existing cloud data. But replace an empty rollover placeholder
+        // with real entries already saved on the husband's phone.
+        return !remoteWeek || (!hasSavedEntries(remoteWeek) && hasSavedEntries(week));
       });
-      if (settingsResult.error) throw settingsResult.error;
-      const payload = localWeeks.map(week => ({
-        start_date: week.startDate, week_data: week, updated_at: week.updatedAt || new Date().toISOString(), updated_by: currentUser.id
-      }));
-      const weeksResult = await client.from('timesheet_weeks').upsert(payload, { onConflict: 'start_date' });
-      if (weeksResult.error) throw weeksResult.error;
-      window.timesheetMigrationComplete = true;
+
+      if (!settingsResult.data) {
+        const localSettings = await local.getSettings();
+        const result = await client.from('timesheet_settings').upsert({
+          id: 1, settings: localSettings, updated_at: new Date().toISOString(), updated_by: currentUser.id
+        });
+        if (result.error) throw result.error;
+      }
+      if (toUpload.length) {
+        const payload = toUpload.map(week => ({
+          start_date: week.startDate,
+          week_data: week,
+          updated_at: week.updatedAt || new Date().toISOString(),
+          updated_by: currentUser.id
+        }));
+        const result = await client.from('timesheet_weeks').upsert(payload, { onConflict: 'start_date' });
+        if (result.error) throw result.error;
+        uploaded = toUpload.filter(hasSavedEntries).length;
+      }
+      if (uploaded) window.alert(`Uploaded ${uploaded} week${uploaded === 1 ? '' : 's'} of saved entries from this device to the shared timesheet.`);
     })().catch(error => {
       migrationPromise = null;
       throw error;
@@ -173,7 +209,10 @@
   window.saveWeek = async function (week) {
     await ensureMigrated();
     const { error } = await client.from('timesheet_weeks').upsert({
-      start_date: week.startDate, week_data: week, updated_at: week.updatedAt || new Date().toISOString(), updated_by: currentUser.id
+      start_date: week.startDate,
+      week_data: week,
+      updated_at: week.updatedAt || new Date().toISOString(),
+      updated_by: currentUser.id
     }, { onConflict: 'start_date' });
     if (error) throw error;
     await local.saveWeek(week);
@@ -186,31 +225,10 @@
     return (data || []).map(row => row.week_data);
   };
 
-  // Keep prior cloud weeks for payslip comparisons; the app's local rollover
-  // currently calls deleteWeek for older entries as part of its local cleanup.
+  // Keep old cloud weeks for payslip comparisons; local rollover may prune its
+  // device cache, but it must not delete shared historical records.
   window.deleteWeek = async function (startDate) {
     await ensureSession();
     await local.deleteWeek(startDate);
   };
-
-  async function bootApp() {
-    try {
-      await ensureSession();
-      if (window.timesheetMigrationComplete) {
-        window.timesheetMigrationComplete = false;
-        window.alert('This device’s saved weeks have been uploaded to the shared timesheet.');
-      }
-      if (typeof window.boot === 'function') await window.boot();
-    } catch (error) {
-      showLogin(errorText(error));
-    }
-  }
-
-  // app.js normally boots immediately after it loads. Defer that call until the
-  // authenticated shared-data layer has initialized, then start the app once.
-  const originalBoot = window.boot;
-  window.boot = bootApp;
-  window.addEventListener('load', () => {
-    if (typeof originalBoot === 'function') bootApp();
-  }, { once: true });
 })();
