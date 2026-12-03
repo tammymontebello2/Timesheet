@@ -3,18 +3,27 @@
 (function () {
   'use strict';
 
+  async function persistAndRefresh() {
+    try {
+      await saveWeek(currentWeek);
+      showToast('Saved to shared timesheet');
+      if (route === 'this-week') await renderThisWeek();
+    } catch (error) {
+      console.error('Unable to save timesheet entry:', error);
+      showToast('Could not save — check your connection and try again');
+    }
+  }
+
   window.updateEntry = async function (event) {
     const element = event.currentTarget;
     const index = Number(element.dataset.day);
     const key = element.dataset.field;
     let value = element.value;
-    if (['jobs', 'breakMinutes', 'trainingHours'].includes(key)) {
-      value = value === '' ? 0 : Number(value);
-    }
+    if (['jobs', 'breakMinutes', 'trainingHours'].includes(key)) value = value === '' ? 0 : Number(value);
     currentWeek.days[index] ||= Payroll.emptyDay();
     currentWeek.days[index][key] = value;
     currentWeek.updatedAt = new Date().toISOString();
-    await saveWeek(currentWeek);
+    await persistAndRefresh();
   };
 
   window.updateTimeEntry = async function (event) {
@@ -24,7 +33,7 @@
     currentWeek.days[index] ||= Payroll.emptyDay();
     currentWeek.days[index][key] = element.value;
     currentWeek.updatedAt = new Date().toISOString();
-    await saveWeek(currentWeek);
+    await persistAndRefresh();
   };
 
   window.updateWeekAllowance = async function (event) {
@@ -32,11 +41,10 @@
     const value = element.value === '' ? null : Number(element.value);
     currentWeek[element.dataset.weekField] = Number.isFinite(value) && value >= 0 ? value : null;
     currentWeek.updatedAt = new Date().toISOString();
-    await saveWeek(currentWeek);
+    await persistAndRefresh();
   };
 
-  // The main app rerenders on time-field blur. Skip that rerender when focus is
-  // moving to another control in the app, which otherwise interrupts Tab.
+  // Preserve native time-picker operation and keyboard tab navigation.
   document.addEventListener('blur', event => {
     if (event.target.matches('#app input, #app select') &&
         event.relatedTarget instanceof Element &&

@@ -17,6 +17,7 @@
     getAllWeeks: window.getAllWeeks,
     deleteWeek: window.deleteWeek
   };
+  const weekSaveQueues = new Map();
   let currentUser = null;
   let checkedAccessFor = null;
   let migrationPromise = null;
@@ -49,20 +50,12 @@
         email: String(data.get('email')).trim(),
         password: String(data.get('password') || '')
       });
-      if (error) {
-        showLogin(errorText(error));
-        return;
-      }
-      // The pending boot resumes via Supabase's SIGNED_IN event. Do not start a
-      // second boot here, which could race the first one and the migration.
-      status.textContent = 'Signed in; loading shared timesheet…';
+      if (error) showLogin(errorText(error));
+      else status.textContent = 'Signed in; loading shared timesheet…';
     });
     document.querySelector('#email-link').addEventListener('click', async () => {
       const email = String(new FormData(form).get('email') || '').trim();
-      if (!email) {
-        status.textContent = 'Enter your invited email address first.';
-        return;
-      }
+      if (!email) { status.textContent = 'Enter your invited email address first.'; return; }
       status.textContent = 'Sending sign-in link…';
       const { error } = await client.auth.signInWithOtp({
         email,
@@ -84,6 +77,7 @@
       await client.auth.signOut();
       currentUser = null;
       checkedAccessFor = null;
+      sessionPromise = null;
       showLogin();
     });
   }
@@ -93,9 +87,7 @@
     if (checkedAccessFor === currentUser.id) return;
     const { data, error } = await client.from('timesheet_access')
       .select('user_id').eq('user_id', currentUser.id).maybeSingle();
-    if (error) {
-      throw new Error(`Could not check the approved-user list. Confirm supabase-setup.sql ran successfully. Details: ${errorText(error)}`);
-    }
+    if (error) throw new Error(`Could not check the approved-user list. Confirm supabase-setup.sql ran successfully. Details: ${errorText(error)}`);
     if (!data) throw new Error('This signed-in account is not on the timesheet access list. Check the email addresses used in the setup SQL.');
     checkedAccessFor = currentUser.id;
     addSignOutButton();
@@ -120,10 +112,7 @@
         });
       }
       await verifyMembership();
-    })().catch(error => {
-      sessionPromise = null;
-      throw error;
-    });
+    })().catch(error => { sessionPromise = null; throw error; });
     return sessionPromise;
   }
 
@@ -146,17 +135,12 @@
       ]);
       if (weeksResult.error) throw weeksResult.error;
       if (settingsResult.error) throw settingsResult.error;
-
       const localWeeks = await local.getAllWeeks();
-      let uploaded = 0;
       const remoteByDate = new Map((weeksResult.data || []).map(row => [row.start_date, row.week_data]));
       const toUpload = (localWeeks || []).filter(week => {
         const remoteWeek = remoteByDate.get(week.startDate);
-        // Preserve existing cloud data. But replace an empty rollover placeholder
-        // with real entries already saved on the husband's phone.
         return !remoteWeek || (!hasSavedEntries(remoteWeek) && hasSavedEntries(week));
       });
-
       if (!settingsResult.data) {
         const localSettings = await local.getSettings();
         const result = await client.from('timesheet_settings').upsert({
@@ -165,38 +149,43 @@
         if (result.error) throw result.error;
       }
       if (toUpload.length) {
-        const payload = toUpload.map(week => ({
-          start_date: week.startDate,
-          week_data: week,
-          updated_at: week.updatedAt || new Date().toISOString(),
-          updated_by: currentUser.id
-        }));
-        const result = await client.from('timesheet_weeks').upsert(payload, { onConflict: 'start_date' });
+        const result = await client.from('timesheet_weeks').upsert(toUpload.map(week => ({
+          start_date: week.startDate, week_data: week,
+          updated_at: week.updatedAt || new Date().toISOString(), updated_by: currentUser.id
+        })), { onConflict: 'start_date' });
         if (result.error) throw result.error;
-        uploaded = toUpload.filter(hasSavedEntries).length;
+        const uploaded = toUpload.filter(hasSavedEntries).length;
+        if (uploaded) window.alert(`Uploaded ${uploaded} week${uploaded === 1 ? '' : 's'} of saved entries from this device to the shared timesheet.`);
       }
-      if (uploaded) window.alert(`Uploaded ${uploaded} week${uploaded === 1 ? '' : 's'} of saved entries from this device to the shared timesheet.`);
-    })().catch(error => {
-      migrationPromise = null;
-      throw error;
-    });
+    })().catch(error => { migrationPromise = null; throw error; });
     return migrationPromise;
   }
 
   window.getSettings = async function () {
     await ensureMigrated();
-    const { data, error } = await client.from('timesheet_settings').select('settings').eq('id', 1).maybeSingle();
+    const [{ data, error }, localSettings] = await Promise.all([
+      client.from('timesheet_settings').select('settings').eq('id', 1).maybeSingle(),
+      local.getSettings()
+    ]);
     if (error) throw error;
-    return data?.settings || await local.getSettings();
+    const defaults = window.DEFAULT_SETTINGS || {};
+    const settings = { ...defaults, ...localSettings, ...(data?.settings || {}) };
+    // Recover missing legacy/cloud fields without overwriting configured values.
+    for (const key of ['normalRate', 'timeHalfRate', 'doubleRate', 'bonusRate', 'trainingAllowanceRate', 'mealAllowanceAmount']) {
+      if (settings[key] === null || settings[key] === undefined || settings[key] === '') {
+        settings[key] = localSettings[key] ?? defaults[key];
+      }
+    }
+    return settings;
   };
 
   window.saveSettings = async function (settings) {
     await ensureMigrated();
+    await local.saveSettings(settings);
     const { error } = await client.from('timesheet_settings').upsert({
       id: 1, settings, updated_at: new Date().toISOString(), updated_by: currentUser.id
     });
     if (error) throw error;
-    await local.saveSettings(settings);
   };
 
   window.getWeek = async function (startDate) {
@@ -208,14 +197,22 @@
 
   window.saveWeek = async function (week) {
     await ensureMigrated();
-    const { error } = await client.from('timesheet_weeks').upsert({
-      start_date: week.startDate,
-      week_data: week,
-      updated_at: week.updatedAt || new Date().toISOString(),
-      updated_by: currentUser.id
-    }, { onConflict: 'start_date' });
-    if (error) throw error;
+    // Save locally immediately, then serialize cloud writes per week. This avoids
+    // two rapid edits racing and an older whole-week snapshot replacing a newer one.
     await local.saveWeek(week);
+    const snapshot = JSON.parse(JSON.stringify(week));
+    const key = week.startDate;
+    const previous = weekSaveQueues.get(key) || Promise.resolve();
+    const pending = previous.catch(() => {}).then(async () => {
+      const { error } = await client.from('timesheet_weeks').upsert({
+        start_date: snapshot.startDate, week_data: snapshot,
+        updated_at: snapshot.updatedAt || new Date().toISOString(), updated_by: currentUser.id
+      }, { onConflict: 'start_date' });
+      if (error) throw error;
+    });
+    weekSaveQueues.set(key, pending);
+    try { await pending; }
+    finally { if (weekSaveQueues.get(key) === pending) weekSaveQueues.delete(key); }
   };
 
   window.getAllWeeks = async function () {
@@ -225,8 +222,7 @@
     return (data || []).map(row => row.week_data);
   };
 
-  // Keep old cloud weeks for payslip comparisons; local rollover may prune its
-  // device cache, but it must not delete shared historical records.
+  // Keep old cloud weeks for payslip comparisons; local rollover may prune its cache.
   window.deleteWeek = async function (startDate) {
     await ensureSession();
     await local.deleteWeek(startDate);
