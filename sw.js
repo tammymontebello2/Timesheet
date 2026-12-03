@@ -1,7 +1,7 @@
-const CACHE = 'timesheet-app-v18';
+const CACHE = 'timesheet-app-v19';
 const CORE = [
   './', './index.html', './styles.css', './db.js', './calculations.js', './tax-table.js',
-  './weekly-tax-table-2026-27.csv', './tax-table-loader.js', './app.js', './app-summary.js',
+  './weekly-tax-table-2026-27.csv', './tax-table-loader.js', './supabase-sync.js', './app.js', './app-summary.js',
   './this-week-layout.js', './last-week-editor.js', './tab-navigation.js', './day-clear.js', './manifest.webmanifest'
 ];
 self.addEventListener('install', event => {
@@ -19,7 +19,8 @@ self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   const isAppShell = url.origin === self.location.origin &&
     (url.pathname.endsWith('/index.html') || url.pathname.endsWith('/app-summary.js') ||
-      url.pathname.endsWith('/this-week-layout.js') || url.pathname.endsWith('/last-week-editor.js'));
+      url.pathname.endsWith('/this-week-layout.js') || url.pathname.endsWith('/last-week-editor.js') ||
+      url.pathname.endsWith('/supabase-sync.js'));
   if (isAppShell) {
     event.respondWith(fetch(event.request).then(response => {
       if (response.ok) caches.open(CACHE).then(cache => cache.put(event.request, response.clone()));
