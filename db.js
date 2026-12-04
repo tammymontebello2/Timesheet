@@ -30,7 +30,6 @@ function dbRequest(storeName, mode, action) {
 async function getSettings() {
   const saved = await dbRequest('settings', 'readonly', store => store.get('settings')) || {};
   const settings = { ...DEFAULT_SETTINGS, ...saved };
-  // Fill missing legacy values with the defaults without overwriting user-entered rates.
   for (const key of ['normalRate', 'timeHalfRate', 'doubleRate', 'bonusRate', 'trainingAllowanceRate', 'mealAllowanceAmount']) {
     if (settings[key] === null || settings[key] === undefined || settings[key] === '') settings[key] = DEFAULT_SETTINGS[key];
   }
