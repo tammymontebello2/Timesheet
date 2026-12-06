@@ -33,7 +33,16 @@
     currentWeek.days[index] ||= Payroll.emptyDay();
     currentWeek.days[index][key] = element.value;
     currentWeek.updatedAt = new Date().toISOString();
-    await persistAndRefresh();
+    try {
+      // Save each accepted time change immediately, but never replace the input:
+      // iOS can emit change while its wheel picker is still being adjusted.
+      await saveWeek(currentWeek);
+      showToast('Saved to shared timesheet');
+      window.refreshThisWeekTotals?.();
+    } catch (error) {
+      console.error('Unable to save time entry:', error);
+      showToast('Could not save — check your connection and try again');
+    }
   };
 
   window.updateWeekAllowance = async function (event) {

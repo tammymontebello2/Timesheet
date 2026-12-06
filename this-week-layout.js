@@ -3,7 +3,7 @@ async function renderThisWeek() {
   const tax = TaxTable.summarizePay(summary, settings);
   const netPay = tax.complete ? Payroll.formatMoney(tax.estimatedNetPay) : 'Incomplete';
   const netBonus = tax.complete ? Payroll.formatMoney(tax.netBinBonus) : 'Incomplete';
-  const taxMessage = tax.complete ? '' : `<p class="notice warning" role="status">${esc(tax.error || 'Check shift entries and pay settings to complete the estimate.')}</p>`;
+  const taxMessage = tax.complete ? '' : `<p class="notice warning" role="status" id="payroll-tax-message">${esc(tax.error || 'Check shift entries and pay settings to complete the estimate.')}</p>`;
 
   app.innerHTML = `${header('This Week', periodLabel(currentWeek.startDate))}
     <div class="section-note">Work days: Saturday, then Monday to Friday</div>
@@ -17,19 +17,56 @@ async function renderThisWeek() {
       </label>
     </div><p class="hint">Allowances are included only when entered for this week.</p>`)}
     ${card('Estimated pay', `${taxMessage}<div class="summary-strip summary-highlight">
-      <div><span>Estimated Net Pay</span><strong>${netPay}</strong></div>
-      <div><span>Estimated Bin Bonus after tax</span><strong>${netBonus}</strong></div>
+      <div><span>Estimated Net Pay</span><strong id="this-week-net-pay">${netPay}</strong></div>
+      <div><span>Estimated Bin Bonus after tax</span><strong id="this-week-net-bonus">${netBonus}</strong></div>
     </div>
     <div class="summary-strip">
-      <div><span>Paid hours</span><strong>${Payroll.formatHours(summary.hours.paid)}</strong></div>
-      <div><span>Jobs / bins</span><strong>${summary.jobs}</strong></div>
-      <div><span>Gross</span><strong>${summary.grossPay === null ? 'Incomplete' : Payroll.formatMoney(summary.grossPay)}</strong></div>
+      <div><span>Paid hours</span><strong id="this-week-paid-hours">${Payroll.formatHours(summary.hours.paid)}</strong></div>
+      <div><span>Jobs / bins</span><strong id="this-week-jobs">${summary.jobs}</strong></div>
+      <div><span>Gross</span><strong id="this-week-gross">${summary.grossPay === null ? 'Incomplete' : Payroll.formatMoney(summary.grossPay)}</strong></div>
     </div>`)}
     <p class="privacy-note">Entries save automatically to the shared timesheet when each field is changed.</p>`;
 
   app.querySelectorAll('[data-field]').forEach(input => {
-    if (input.type === 'time') input.addEventListener('change', updateTimeEntry);
-    else input.addEventListener('change', updateEntry);
+    if (input.type === 'time') {
+      input.addEventListener('change', updateTimeEntry);
+      // Do not replace a time input while iOS's native picker is open. Refresh
+      // only that day's result once focus leaves its card.
+      input.addEventListener('blur', event => {
+        const cardElement = input.closest('.day-card');
+        const nextCard = event.relatedTarget instanceof Element ? event.relatedTarget.closest('.day-card') : null;
+        if (cardElement && nextCard !== cardElement) {
+          const index = Number(input.dataset.day);
+          const template = document.createElement('template');
+          template.innerHTML = dayCard(index, currentWeek).trim();
+          cardElement.replaceWith(template.content.firstElementChild);
+        }
+      });
+    } else input.addEventListener('change', updateEntry);
   });
   app.querySelectorAll('[data-week-field]').forEach(input => input.addEventListener('change', updateWeekAllowance));
 }
+
+// Update aggregates without touching any entry controls. This is safe to call
+// while a native iOS time picker is still active and emitting change events.
+window.refreshThisWeekTotals = function () {
+  if (!currentWeek || route !== 'this-week') return;
+  const summary = Payroll.summarizeWeek(currentWeek, settings);
+  const tax = TaxTable.summarizePay(summary, settings);
+  const setText = (selector, value) => { const element = app.querySelector(selector); if (element) element.textContent = value; };
+  setText('#this-week-net-pay', tax.complete ? Payroll.formatMoney(tax.estimatedNetPay) : 'Incomplete');
+  setText('#this-week-net-bonus', tax.complete ? Payroll.formatMoney(tax.netBinBonus) : 'Incomplete');
+  setText('#this-week-paid-hours', Payroll.formatHours(summary.hours.paid));
+  setText('#this-week-jobs', summary.jobs);
+  setText('#this-week-gross', summary.grossPay === null ? 'Incomplete' : Payroll.formatMoney(summary.grossPay));
+  let message = app.querySelector('#payroll-tax-message');
+  if (!tax.complete && !message) {
+    message = document.createElement('p');
+    message.id = 'payroll-tax-message'; message.className = 'notice warning'; message.setAttribute('role', 'status');
+    app.querySelector('#this-week-net-pay')?.closest('.card')?.querySelector('.summary-strip')?.before(message);
+  }
+  if (message) {
+    if (tax.complete) message.remove();
+    else message.textContent = tax.error || 'Check shift entries and pay settings to complete the estimate.';
+  }
+};
