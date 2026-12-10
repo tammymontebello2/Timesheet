@@ -56,6 +56,10 @@ body {
 .summary-strip strong { font-size: 1.05rem; }
 .summary-highlight { grid-template-columns: repeat(2, 1fr); padding: 20px 10px; row-gap: 16px; }
 .summary-highlight .summary-primary { grid-column: 1 / -1; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,.3); }
+.summary-highlight .summary-primary span,
+.summary-highlight .summary-primary strong { justify-self: center; }
+.summary-highlight .summary-secondary-left { text-align: left; justify-items: start; }
+.summary-highlight .summary-secondary-right { text-align: right; justify-items: end; }
 .summary-highlight .summary-primary strong { font-size: clamp(1.35rem, 5vw, 1.8rem); }
 .summary-highlight strong { font-size: clamp(1.05rem, 4vw, 1.4rem); }
 .section-note { font-size: .8rem; color: #697b91; margin: 0 2px 10px; }

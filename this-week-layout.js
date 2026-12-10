@@ -20,9 +20,9 @@ async function renderThisWeek() {
       </label>
     </div><p class="hint">Allowances are included only when entered for this week.</p>`)}
     ${card('Estimated pay', `${taxMessage}<div class="summary-strip summary-highlight">
-      <div class="summary-primary"><span>Estimated Net Pay</span><strong id="this-week-net-pay">${netPay}</strong></div>
-      <div><span>Net Pay excluding bin bonus</span><strong id="this-week-net-without-bonus">${netPayWithoutBonus}</strong></div>
-      <div><span>Net Bin Bonus after tax</span><strong id="this-week-net-bonus">${netBonus}</strong></div>
+      <div class="summary-primary"><span>Net Pay</span><strong id="this-week-net-pay">${netPay}</strong></div>
+      <div class="summary-secondary summary-secondary-left"><span>Net Pay ex Bin Bonus</span><strong id="this-week-net-without-bonus">${netPayWithoutBonus}</strong></div>
+      <div class="summary-secondary summary-secondary-right"><span>Net Bin Bonus</span><strong id="this-week-net-bonus">${netBonus}</strong></div>
     </div>
     <div class="summary-strip">
       <div><span>Paid hours</span><strong id="this-week-paid-hours">${Payroll.formatHours(summary.hours.paid)}</strong></div>

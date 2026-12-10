@@ -37,9 +37,9 @@ window.renderSummary = async function renderSummary(week, title) {
 
   app.innerHTML = `${header(title, periodLabel(week.startDate))}${warning}
     <div class="summary-strip summary-highlight">
-      <div class="summary-primary"><span>Estimated Net Pay</span><strong>${netPay}</strong></div>
-      <div><span>Net Pay excluding bin bonus</span><strong>${netPayWithoutBonus}</strong></div>
-      <div><span>Net Bin Bonus after tax</span><strong>${netBinBonus}</strong></div>
+      <div class="summary-primary"><span>Net Pay</span><strong>${netPay}</strong></div>
+      <div class="summary-secondary summary-secondary-left"><span>Net Pay ex Bin Bonus</span><strong>${netPayWithoutBonus}</strong></div>
+      <div class="summary-secondary summary-secondary-right"><span>Net Bin Bonus</span><strong>${netBinBonus}</strong></div>
     </div>
     ${card('Earnings', `${renderEarningsLines(summary)}<div class="money-row total"><span>Total gross pay</span><b>${totalGross}</b></div>`)}
     ${card('Taxable earnings', `${moneyRow('Taxable hourly earnings', summary.taxableHourly ?? 0)}
