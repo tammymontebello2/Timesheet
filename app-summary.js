@@ -8,6 +8,11 @@ window.renderSummary = async function renderSummary(week, title) {
 
   const summary = Payroll.summarizeWeek(week, settings);
   const tax = TaxTable.summarizePay(summary, settings);
+  const netPay = tax.complete ? Payroll.formatMoney(tax.estimatedNetPay) : 'Incomplete';
+  const netBinBonus = tax.complete ? Payroll.formatMoney(tax.netBinBonus) : 'Incomplete';
+  const netPayWithoutBonus = tax.complete
+    ? Payroll.formatMoney(tax.estimatedNetPay - tax.netBinBonus)
+    : 'Incomplete';
   const totalGross = summary.grossPay === null
     ? 'Incomplete — check shift entries and hourly rates'
     : Payroll.formatMoney(summary.grossPay);
@@ -32,8 +37,9 @@ window.renderSummary = async function renderSummary(week, title) {
 
   app.innerHTML = `${header(title, periodLabel(week.startDate))}${warning}
     <div class="summary-strip summary-highlight">
-      <div><span>Estimated Net Pay</span><strong>${tax.complete ? Payroll.formatMoney(tax.estimatedNetPay) : 'Incomplete'}</strong></div>
-      <div><span>Estimated Bin Bonus after tax</span><strong>${tax.complete ? Payroll.formatMoney(tax.netBinBonus) : 'Incomplete'}</strong></div>
+      <div class="summary-primary"><span>Estimated Net Pay</span><strong>${netPay}</strong></div>
+      <div><span>Net Pay excluding bin bonus</span><strong>${netPayWithoutBonus}</strong></div>
+      <div><span>Net Bin Bonus after tax</span><strong>${netBinBonus}</strong></div>
     </div>
     ${card('Earnings', `${renderEarningsLines(summary)}<div class="money-row total"><span>Total gross pay</span><b>${totalGross}</b></div>`)}
     ${card('Taxable earnings', `${moneyRow('Taxable hourly earnings', summary.taxableHourly ?? 0)}

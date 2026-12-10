@@ -140,10 +140,12 @@
     if (error) throw error; return data?.week_data || null;
   };
   window.saveWeek = async function (week) {
-    await ensureMigrated(); await local.saveWeek(week);
-    const snapshot = JSON.parse(JSON.stringify(week)), key = week.startDate;
+    const snapshot = JSON.parse(JSON.stringify(week));
+    const key = snapshot.startDate;
     const previous = weekSaveQueues.get(key) || Promise.resolve();
     const pending = previous.catch(() => {}).then(async () => {
+      await ensureMigrated();
+      await local.saveWeek(snapshot);
       const { error } = await client.from('timesheet_weeks').upsert({ start_date: snapshot.startDate, week_data: snapshot, updated_at: snapshot.updatedAt || new Date().toISOString(), updated_by: currentUser.id }, { onConflict: 'start_date' });
       if (error) throw error;
     });

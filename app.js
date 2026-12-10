@@ -46,7 +46,7 @@ function dayCard(index, week) {
   </div>`;
   const meal = `<label class="field meal-field"><span>Meal allowance</span><select data-day="${index}" data-field="mealOverride"><option value="auto" ${entry.mealOverride === 'auto' ? 'selected' : ''}>Automatic (eligible at 10+ paid hours)</option><option value="yes" ${entry.mealOverride === 'yes' ? 'selected' : ''}>Apply manually</option><option value="no" ${entry.mealOverride === 'no' ? 'selected' : ''}>Do not apply</option></select></label>`;
   const result = calc.errors.length ? `<p class="validation" role="alert">${calc.errors.map(esc).join(' ')}</p>` : calc.hasShift && calc.complete ? `<div class="day-result"><div><span>Paid</span><b>${Payroll.formatHours(calc.paidHours)}</b></div><div><span>Normal</span><b>${Payroll.formatHours(calc.normalHours)}</b></div><div><span>1.5×</span><b>${Payroll.formatHours(calc.timeHalfHours)}</b></div><div><span>2×</span><b>${Payroll.formatHours(calc.doubleHours)}</b></div></div><p class="eligibility">${calc.mealEligible ? '✓ Meal allowance eligible' : 'Meal allowance not automatically eligible'}${calc.mealApplies ? ' · Applied' : ''}</p><div class="daily-pay"><span>Daily gross</span><b>${calc.grossTotal === null ? 'Set all hourly rates in Settings' : Payroll.formatMoney(calc.grossTotal)}</b></div>` : `<p class="hint">Enter start and finish times to calculate shift hours. Jobs and training can be recorded without shift times.</p>`;
-  return `<article class="card day-card ${calc.hasShift && calc.complete ? 'completed' : ''}"><div class="day-heading day-title"><strong>${DAY_NAMES[index]}</strong><span>${dateLabel(date)}</span>${index === 0 ? '<small>Saturday rates</small>' : ''}</div>${fields}${meal}${result}</article>`;
+  return `<article class="card day-card ${calc.hasShift && calc.complete ? 'completed' : ''}"><div class="day-heading day-title"><strong>${DAY_NAMES[index]}</strong><span>${dateLabel(date)}</span>${index === 0 ? '<small>Saturday rates</small>' : ''}</div>${fields}${meal}<div class="day-calculation">${result}</div></article>`;
 }
 async function renderThisWeek() {
   const summary = Payroll.summarizeWeek(currentWeek, settings);
@@ -118,9 +118,21 @@ async function render() {
   else if (route === 'last-week') await renderSummary(lastWeek, 'Last Week');
   else await renderSettings();
 }
-function navigate(next) { if (!ROUTES.includes(next)) return; route = next; history.replaceState(null, '', `#${route}`); render(); }
+async function navigate(next) {
+  if (!ROUTES.includes(next)) return;
+  if (route === 'this-week' && next !== 'this-week' && window.flushPendingWeekSave && !(await window.flushPendingWeekSave())) return;
+  route = next; history.replaceState(null, '', `#${route}`); await render();
+}
 document.querySelectorAll('[data-route]').forEach(button => button.addEventListener('click', () => navigate(button.dataset.route)));
-window.addEventListener('hashchange', () => { const next = location.hash.slice(1); if (ROUTES.includes(next)) { route = next; render(); } });
+window.addEventListener('hashchange', async () => {
+  const next = location.hash.slice(1);
+  if (!ROUTES.includes(next)) return;
+  if (route === 'this-week' && next !== 'this-week' && window.flushPendingWeekSave && !(await window.flushPendingWeekSave())) {
+    history.replaceState(null, '', `#${route}`);
+    return;
+  }
+  route = next; await render();
+});
 window.addEventListener('beforeinstallprompt', event => { event.preventDefault(); installPrompt = event; $('#install-button').hidden = false; });
 $('#install-button').addEventListener('click', async () => { if (!installPrompt) return; installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; $('#install-button').hidden = true; });
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => showToast('Offline installation is unavailable in this browser context.')));

@@ -74,14 +74,10 @@
         if (event.type === 'change') await window.renderSummary(lastWeek, 'Last Week');
       };
       if (input.type === 'time') {
-        let renderTimer;
         input.addEventListener('input', event => {
           updateLastWeekTime(event);
-          window.clearTimeout(renderTimer);
-          renderTimer = window.setTimeout(() => window.renderSummary(lastWeek, 'Last Week'), 200);
         });
         input.addEventListener('change', event => {
-          window.clearTimeout(renderTimer);
           updateLastWeekTime(event);
         });
       } else {
