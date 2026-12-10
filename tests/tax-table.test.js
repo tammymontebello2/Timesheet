@@ -48,6 +48,7 @@ test('summary reports the incremental tax attributable to bin bonus', () => {
   const summary = { grossPay: 500, taxableEarnings: 500, taxableBaseEarnings: 400, taxableBonus: 100 };
   const result = TaxTable.summarizePay(summary, { taxFreeThreshold: true });
   const withoutBonus = TaxTable.calculateWithholding(400, { taxFreeThreshold: true });
+  assert.equal(result.hoursPayg, withoutBonus.totalWithholding);
   assert.equal(result.binBonusWithholding, result.totalWithholding - withoutBonus.totalWithholding);
   assert.equal(result.netBinBonus, 100 - result.binBonusWithholding);
 });

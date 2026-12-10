@@ -78,7 +78,11 @@
         error: 'Gross pay is incomplete. Check for a missing start or finish time, invalid shift entry, or missing hourly rate in Settings.' };
     }
     const taxableTotal = roundMoney(Number(summary.taxableEarnings) || 0);
-    const hoursOnlyTaxable = roundMoney(Math.max(0, (Number(summary.taxableHourly) || 0) + (Number(summary.taxableTraining) || 0)));
+    // Older saved summaries may only have the aggregate taxable base and bonus.
+    const hasHoursBreakdown = summary.taxableHourly != null || summary.taxableTraining != null;
+    const hoursOnlyTaxable = roundMoney(Math.max(0, hasHoursBreakdown
+      ? (Number(summary.taxableHourly) || 0) + (Number(summary.taxableTraining) || 0)
+      : (Number(summary.taxableBaseEarnings) || 0)));
     const hoursLookup = calculateWithholding(hoursOnlyTaxable, settings);
     const totalLookup = calculateWithholding(taxableTotal, settings);
     if (!hoursLookup.complete || !totalLookup.complete) return {
@@ -90,7 +94,7 @@
     const hoursPayg = hoursLookup.totalWithholding;
     const totalWithholding = totalLookup.totalWithholding;
     const binBonusWithholding = roundMoney(Math.max(0, totalWithholding - hoursPayg));
-    const grossBinBonus = roundMoney(Number(summary.grossBonus) || 0);
+    const grossBinBonus = roundMoney(Number(summary.grossBonus ?? summary.taxableBonus) || 0);
     const netBinBonus = roundMoney(Math.max(0, grossBinBonus - binBonusWithholding));
     const nonTaxableAllowances = roundMoney(
       (Number(summary.mealGross) || 0) * (settings.mealAllowanceTaxable ? 0 : 1) +
