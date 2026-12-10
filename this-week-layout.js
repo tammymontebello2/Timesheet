@@ -29,6 +29,9 @@ async function renderThisWeek() {
 
   app.querySelectorAll('[data-field]').forEach(input => {
     if (input.type === 'time') {
+      // iOS Reset can emit input without emitting change. Save both events so
+      // clearing a time is persisted, while the control itself is never replaced.
+      input.addEventListener('input', updateTimeEntry);
       input.addEventListener('change', updateTimeEntry);
       // Do not replace a time input while iOS's native picker is open. Refresh
       // only that day's result once focus leaves its card.

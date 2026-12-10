@@ -60,7 +60,7 @@
 
     app.insertAdjacentHTML('beforeend', lastWeekEditor(week));
     app.querySelectorAll('[data-last-week-field]').forEach(input => {
-      input.addEventListener('change', async event => {
+      const updateLastWeekTime = async event => {
         const element = event.currentTarget;
         const index = Number(element.closest('[data-last-week-day]').dataset.lastWeekDay);
         const key = element.dataset.lastWeekField;
@@ -70,8 +70,23 @@
         lastWeek.days[index][key] = value;
         lastWeek.updatedAt = new Date().toISOString();
         await saveWeek(lastWeek);
-        await window.renderSummary(lastWeek, 'Last Week');
-      });
+        showToast('Saved to shared timesheet');
+        if (event.type === 'change') await window.renderSummary(lastWeek, 'Last Week');
+      };
+      if (input.type === 'time') {
+        let renderTimer;
+        input.addEventListener('input', event => {
+          updateLastWeekTime(event);
+          window.clearTimeout(renderTimer);
+          renderTimer = window.setTimeout(() => window.renderSummary(lastWeek, 'Last Week'), 200);
+        });
+        input.addEventListener('change', event => {
+          window.clearTimeout(renderTimer);
+          updateLastWeekTime(event);
+        });
+      } else {
+        input.addEventListener('change', updateLastWeekTime);
+      }
     });
     app.querySelectorAll('[data-last-week-allowance]').forEach(input => {
       input.addEventListener('change', async event => {

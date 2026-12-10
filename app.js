@@ -54,6 +54,7 @@ async function renderThisWeek() {
   app.querySelectorAll('[data-field]').forEach(input => {
     if (input.type === 'time') {
       // Do not replace the input while the native scrolling time picker is active.
+      input.addEventListener('input', updateTimeEntry);
       input.addEventListener('change', updateTimeEntry);
       input.addEventListener('blur', () => renderThisWeek());
     } else input.addEventListener('change', updateEntry);
